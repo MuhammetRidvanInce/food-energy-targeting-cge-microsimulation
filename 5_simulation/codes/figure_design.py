@@ -80,8 +80,8 @@ def save(fig, name, caption, supp=False):
     folder.mkdir(parents=True, exist_ok=True)
     fig.savefig(folder/f'{name}.pdf', bbox_inches='tight', pad_inches=.03)
     fig.savefig(folder/f'{name}.svg', bbox_inches='tight', pad_inches=.03)
-    fig.savefig(folder/f'{name}.png', dpi=600, bbox_inches='tight', pad_inches=.03)
-    fig.savefig(folder/f'{name}.tiff', dpi=600, bbox_inches='tight', pad_inches=.03,
+    fig.savefig(folder/f'{name}.png', dpi=600, bbox_inches='tight', pad_inches=.04)
+    fig.savefig(folder/f'{name}.tiff', dpi=600, bbox_inches='tight', pad_inches=.04,
                 pil_kwargs={'compression': 'tiff_lzw'})
     plt.close(fig)
     CAPTIONS.append((name, caption, supp))
@@ -370,7 +370,12 @@ def fig5_targeting_errors():
     X, Y, Z = 100*piv.columns.to_numpy(), 100*piv.index.to_numpy(), piv.to_numpy()
     lim = .55
     fig, (a, b) = plt.subplots(1, 2, figsize=(DOUBLE, 2.95), gridspec_kw=dict(width_ratios=[1.12, 1], wspace=.52))
-    a.add_patch(Rectangle((0, 0), 100, 100, fc='#F5F5F5', ec='#CFCFCF', hatch='/////', lw=0, zorder=0))
+    # Equation (15): only the required non-target recipients are constrained.
+    eligible_fraction = float(pd.read_csv(DATA/'benefit_concentration.csv').set_index('policy').loc['universal_cash','bottom40_share_pct'])/100
+    ey = np.linspace(0,95,501)
+    boundary = 100*(1-eligible_fraction)/(1-eligible_fraction*ey/100)
+    a.fill_betweenx(ey,boundary,95,where=boundary<=95,facecolor='#F5F5F5',
+                    edgecolor='#CFCFCF',hatch='/////',linewidth=0,zorder=2.2)
     levels = np.arange(-lim, lim+1e-9, .05)
     cf = a.contourf(X, Y, Z, levels=levels, cmap=DIVERGE, norm=TwoSlopeNorm(0, -lim, lim), zorder=1)
     cs = a.contour(X, Y, Z, levels=[-.4, -.3, -.2, -.1, .1, .2, .3], colors='white', linewidths=.5, zorder=2)
@@ -387,7 +392,7 @@ def fig5_targeting_errors():
                arrowprops=dict(arrowstyle='-', lw=.5, color=INK))
     a.text(57, 30, 'break-even', rotation=-84, fontsize=6.2, color=INK, ha='center',
            path_effects=[pe.withStroke(linewidth=1.6, foreground='white')])
-    a.text(97, 6, 'infeasible:\ncoverage exceeds\nnon-target\npopulation', fontsize=5.8, color=MUTED, ha='right',
+    a.text(93, 6, 'Too few people\noutside the target\ngroup', fontsize=5.8, color=MUTED, ha='right',
            va='bottom', bbox=dict(fc='white', ec='none', pad=1))
     a.set(xlim=(0, 95), ylim=(0, 95), xticks=range(0, 91, 15), yticks=range(0, 91, 15),
           xlabel='Leakage: cash paid outside target population (%)', ylabel='Exclusion of target population (%)')

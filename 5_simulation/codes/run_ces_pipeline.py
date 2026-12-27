@@ -6,7 +6,7 @@ OUT=HERE.parent/'outputs'
 STEPS=['run_simulations.py','income_diagnostics.py','publication_outputs.py','validate_results.py',
 'pmt_coverage_sensitivity.py','pmt_coverage_optimization.py','pmt_coverage_competing_minima.py',
 'summarize_pmt_coverage_optimization.py','pmt_coverage_tradeoff.py','pmt_epsilon_constraint.py',
-'pmt_coverage_robustness.py','refine_coverage_robustness.py','coverage_publication_outputs.py']
+'pmt_coverage_robustness.py','refine_coverage_robustness.py','coverage_publication_outputs.py','shock_comparison.py']
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--start-at',choices=STEPS);args=parser.parse_args()
     for name in ['diagnostics','logs','reports','tables/main','tables/supplementary','figures/main','figures/supplementary','figures/data','equilibria']:

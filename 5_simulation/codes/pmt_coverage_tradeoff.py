@@ -26,7 +26,7 @@ def main():
     for relative,expected in first["protected_output_hashes"].items():
         assert cm.sha(cm.ROOT/relative)==expected,relative
     for relative,expected in first["source_hashes"].items():
-        assert cm.sha(cm.PROJECT/relative)==expected,relative
+        assert cm.sha(cm.source_path(relative))==expected,relative
     source=pd.read_csv(paths["solved_curve"])
     main_results=pd.read_csv(paths["main_results"]).set_index("policy")
     best=audit["optimum"]

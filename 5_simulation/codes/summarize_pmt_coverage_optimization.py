@@ -13,7 +13,7 @@ def main():
     for rel,expected in first["protected_output_hashes"].items():
         assert cm.sha(cm.ROOT/rel)==expected,rel
     for rel,expected in first["source_hashes"].items():
-        assert cm.sha(cm.PROJECT/rel)==expected,rel
+        assert cm.sha(cm.source_path(rel))==expected,rel
     assert cm.sha(cm.ROOT/"codes/pmt_coverage_competing_minima.py")==second["source_sha256"]
     winner=second if second["optimum"]["fgt1_pct"]<first["optimum"]["fgt1_pct"] else first
     best=winner["optimum"]

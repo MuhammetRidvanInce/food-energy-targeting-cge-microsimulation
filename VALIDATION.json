@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "csv_files": 39,
+  "csv_files": 41,
   "workbooks": 61,
   "sector_count": 64,
   "sam_accounts": 78,
@@ -11,7 +11,7 @@
   "raw_microdata_included": false,
   "notebook_outputs_included": false,
   "local_absolute_paths_found": false,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "consumption": "nested CES; upper 0.25, food 0.50, energy 0.40, other 0.50",
   "macro_benchmark": "passed; optimal termination",
   "authorised_microdata_test": {
@@ -26,5 +26,15 @@
       "universal_cash": 7.731657538654853,
       "price_support": 7.8358952131325035
     }
+  },
+  "coverage_cases": 26,
+  "retention_and_minimum_choices": 78,
+  "revision_checks": {
+    "date": "2026-12-27",
+    "fresh_equal_budget_counterfactual": true,
+    "screened_boundaries_per_case": 11311,
+    "additional_coverage_solves": 484,
+    "unique_robustness_rows": 2165,
+    "preliminary_coverage_solutions_reused": 1739
   }
 }

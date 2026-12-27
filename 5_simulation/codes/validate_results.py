@@ -12,7 +12,7 @@ def main():
     r=json.loads((OUT/'diagnostics/run_manifest.json').read_text(encoding='utf-8'))
     assert r['status']=='complete'
     for relative,expected in r['source_hashes'].items():
-        verify_source(PROJECT/relative,expected)
+        verify_source(source_path(relative),expected)
     checks=json.loads((OUT/'diagnostics/equilibrium_checks.json').read_text(encoding='utf-8'))
     assert len(checks)==r['checked_policy_and_shock_equilibria']
     for d in checks:
@@ -64,7 +64,7 @@ def main():
     for p,amount in profile_meta['cash_total_check'].items():
         recorded=macro[(macro.case=='main')&(macro.policy==p)].iloc[0].net_cash_trillion_tl
         assert abs(amount-recorded)<1e-10
-    for path,expected in profile_meta['input_hashes'].items():assert sha(Path(path))==expected
+    for path,expected in profile_meta['input_hashes'].items():assert sha(source_path(path))==expected
     from pypdf import PdfReader
     figure_checks=[]
     for f in fm['figures']:

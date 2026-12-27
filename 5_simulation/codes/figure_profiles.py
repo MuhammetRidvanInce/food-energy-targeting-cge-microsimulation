@@ -23,7 +23,7 @@ sys.path.insert(0, str(STAGE5/'codes'))
 import numpy as np
 import pandas as pd
 import micro_simulation as ms
-from common import OUT, PROJECT, FOOD, ENERGY, SECTORS, configurations, sha
+from common import source_id, source_path, OUT, PROJECT, FOOD, ENERGY, SECTORS, configurations, sha
 from policy_model import build
 
 DATA = OUT/'figures/data'
@@ -64,7 +64,7 @@ def main():
     run=json.loads((OUT/'diagnostics/run_manifest.json').read_text(encoding='utf-8'))
     assert run['status']=='complete'
     for relative,expected in run['source_hashes'].items():
-        assert sha(PROJECT/relative)==expected, f'Analysis input changed: {relative}'
+        assert sha(source_path(relative))==expected, f'Analysis input changed: {relative}'
     base = build(configurations()['main'])
     saved_dump=ms.dump
     try:
@@ -190,9 +190,9 @@ def main():
                 histogram_display_population_pct=100*pw[plot_window].sum()/pw.sum(),
                 histogram_range=[9.,14.5],histogram_tail_folding=True,
                 score_histogram_tail_folding='below 0.1 and above 99.9 sample percentiles; end bins retain tail mass',
-                input_hashes={str(OUT/'equilibria/main_equilibria.json'):sha(OUT/'equilibria/main_equilibria.json'),
-                              str(OUT/'tables/main/Table1_main_policy_results.csv'):sha(OUT/'tables/main/Table1_main_policy_results.csv'),
-                              str(OUT/'tables/main/Table2_main_macro_results.csv'):sha(OUT/'tables/main/Table2_main_macro_results.csv')},
+                input_hashes={source_id(OUT/'equilibria/main_equilibria.json'):sha(OUT/'equilibria/main_equilibria.json'),
+                              source_id(OUT/'tables/main/Table1_main_policy_results.csv'):sha(OUT/'tables/main/Table1_main_policy_results.csv'),
+                              source_id(OUT/'tables/main/Table2_main_macro_results.csv'):sha(OUT/'tables/main/Table2_main_macro_results.csv')},
                 note='Aggregated profiles only; household records are not exported.')
     (DATA/'profile_metadata.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
     print(json.dumps({k: meta[k] for k in ['weighted_oof_r2', 'exclusion', 'quadrants_pct',

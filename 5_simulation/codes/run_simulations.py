@@ -18,7 +18,7 @@ def main():
     tracked += [MICRO/x for x in ['hane_cd_2024.csv','fert_cd_2024.csv','tuketim_cd_2024.csv']]
     tracked += [ROOT/'codes'/name for name in
                 ['common.py','micro_simulation.py','policy_model.py','run_simulations.py']]
-    hashes={str(p.relative_to(PROJECT)):sha(p) for p in tracked}
+    hashes={source_id(p):sha(p) for p in tracked}
     dump(DATA/'analysis_design.json',dict(seed=SEED,configurations=cfgs,
         monetary_unit='trillion TL in all stage-5 calculations and equilibrium files',
         imported_sam_unit='thousand TRY, converted by stage 4 using 1e9',
@@ -191,7 +191,7 @@ def main():
         score_intervals='Recipient seed resampled in addition to household multipliers',
         additional_uncertainty=['survey strata and PSU structure','elasticity estimation','external PMT validity','model refitting'],
         interpretation='Conditional empirical-distribution intervals; macro/parameter uncertainty separately assessed by scenarios'))
-    for path in tracked:assert hashes[str(path.relative_to(PROJECT))]==sha(path),'Input changed during analysis'
+    for path in tracked:assert hashes[source_id(path)]==sha(path),'Input changed during analysis'
     pivot=pd.DataFrame(metrics_rows)
     ranks=pivot[pivot.policy.isin(masks)].pivot(index='case',columns='policy',values='fgt1_pct')
     table('S9_policy_rankings',ranks.rank(axis=1).reset_index(),True)

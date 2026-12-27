@@ -28,7 +28,7 @@ def main():
     initial=json.loads(initial_path.read_text(encoding="utf-8"))
     final=json.loads(final_path.read_text(encoding="utf-8"))
     assert initial["status"]==final["status"]=="complete"
-    for rel,expected in initial["source_hashes"].items():assert cm.sha(cm.PROJECT/rel)==expected,rel
+    for rel,expected in initial["source_hashes"].items():assert cm.sha(cm.source_path(rel))==expected,rel
     for rel,expected in initial["protected_output_hashes"].items():assert cm.sha(cm.ROOT/rel)==expected,rel
     protected=[initial_path,final_path,curve_path,cm.OUT/"diagnostics/pmt_coverage_tradeoff.json"]
     protected_hashes={str(p.relative_to(cm.ROOT)):cm.sha(p) for p in protected}
@@ -185,7 +185,7 @@ def main():
     pd.DataFrame(group_rows).to_csv(cm.OUT/"tables/PMT_epsilon_quintiles.csv",index=False,encoding="utf-8-sig",float_format="%.12g")
     for rel,expected in protected_hashes.items():assert cm.sha(cm.ROOT/rel)==expected,rel
     for rel,expected in initial["protected_output_hashes"].items():assert cm.sha(cm.ROOT/rel)==expected,rel
-    for rel,expected in initial["source_hashes"].items():assert cm.sha(cm.PROJECT/rel)==expected,rel
+    for rel,expected in initial["source_hashes"].items():assert cm.sha(cm.source_path(rel))==expected,rel
     clean=result.astype(object).where(pd.notna(result),None).to_dict(orient="records")
     run=dict(status="complete",utc_time=datetime.now(timezone.utc).isoformat(),elapsed_seconds=time.time()-started,
              problem="Maximise population coverage subject to FGT1 <= G_min + epsilon, unchanged PMT ranking and equal per-person transfers, and common net fiscal cost.",

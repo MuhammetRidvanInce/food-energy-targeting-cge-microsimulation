@@ -1,6 +1,6 @@
 # Nested-CES food–energy targeting replication package
 
-This repository accompanies **The Poverty–Coverage Trade-off under Food and Energy Shocks: Targeting and Pareto-Efficient Policy Design through CGE–Microsimulation**, by Muhammet Rıdvan İnce (Kocaeli University), updated on 1 November 2026. Version 2.0.0 contains the nested-CES model, current simulations, public aggregate inputs and aggregate results. The earlier CD implementation remains available in [the previous commit](https://github.com/MuhammetRidvanInce/food-energy-targeting-cge-microsimulation/tree/885d68721773897caa0da46bc25f38654db930ba).
+This repository accompanies **The Poverty–Coverage Trade-off under Food and Energy Shocks: Targeting and Pareto-Efficient Policy Design through CGE–Microsimulation**, by Muhammet Rıdvan İnce (Kocaeli University), updated on 27 December 2026. Version 2.1.0 contains the nested-CES model, current simulations, public aggregate inputs and aggregate results. The earlier CD implementation remains available in [the previous commit](https://github.com/MuhammetRidvanInce/food-energy-targeting-cge-microsimulation/tree/885d68721773897caa0da46bc25f38654db930ba).
 
 ## Analytical specification
 
@@ -40,6 +40,16 @@ With authorised external microdata, `python tools/smoke_test.py --with-microdata
 At the main coverage rule, FGT1 is 7.220857% for perfect targeting, 7.343969% for PMT, 7.731658% for universal cash and 7.835895% for price support. PMT minus universal cash is −0.387688 percentage points. The minimum is approximately 4.305727% coverage and 6.681388% FGT1. Designs retaining 75% and 50% of the maximum gain reach 18.673048% and 43.164008% coverage, respectively.
 
 The article tables 1–5 are editorial presentations of these underlying results. The `publication_tables` folder provides the main tables and supplementary tables S1–S19 in English, with Data and Variable Descriptions sheets. Internal CSV names retain their computational names; figures 1–7/S1–S7 follow the article's numbering. Source and access information for public statistical inputs is in DATA_SOURCES.md. The consumption-preference calibration and source URLs are also in household_preferences.json and Table S19.
+
+## Price counterfactual and coverage checks
+
+At 0.5% of benchmark GDP, the no-shock and joint-shock experiments each use their own no-policy equilibrium as the fiscal reference. The poverty line and targeting rules stay fixed. Universal cash minus PMT is 0.387444 percentage points without the shock and 0.387688 with it. The shock raises the unsupported poverty gap by 0.357817 points. The PMT offset includes reductions in pre-existing poverty.
+
+* The final pipeline step, `python 5_simulation/codes/shock_comparison.py`, can also be run separately with authorised records. The two price environments appear in `shock_comparison.csv` under `5_simulation/outputs/tables`. The 4.31% design keeps the joint-shock minimum fixed in both environments.
+* The accompanying `poverty_entry.csv` groups people by initial poverty and entry into poverty under the unsupported shock. The newly poor group contains 97 survey households. Its outcomes are descriptive. National FGT1 contributions sum over groups. Cash receipt counts cash only.
+* The first-stage coverage comparison is preliminary. Use S14–S15 for the main frontier and S16 for the 23 structural cases and three additional partitions. The robustness screen checks all 11,311 household entry points at fixed reference conditions per case. Leading candidates and retention boundaries are evaluated in general equilibrium. The resulting minima are conditional numerical choices along each PMT ranking. The range is 2.24–7.46% across structural configurations and 3.90–4.47% across the additional partitions.
+
+The public validator checks the distributed snapshot. Run it before regenerating files. The coverage publication validator is for a fresh, completed household pipeline run. That run creates its own input hashes, intermediate diagnostics and vector figures. Restricted inputs use portable `hbs/` identifiers resolved through `HBS_DATA_DIR`. Historical run hashes record the original analytical files. See `PACKAGE_MANIFEST.json` for the current public files. No record-level inputs are bundled.
 
 ## Funding and contact
 

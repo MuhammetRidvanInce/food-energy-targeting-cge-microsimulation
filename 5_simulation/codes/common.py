@@ -29,6 +29,24 @@ def dump(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False,
                                default=convert), encoding='utf-8')
 
+HBS_INPUTS = {'hane_cd_2024.csv','fert_cd_2024.csv','tuketim_cd_2024.csv','hbs_madde_tanim.csv'}
+
+def source_id(path):
+    # Stable identifiers avoid disclosing the authorised storage location.
+    p=Path(path).resolve()
+    if p.parent==MICRO and p.name in HBS_INPUTS:
+        return 'hbs/'+p.name
+    return p.relative_to(PROJECT).as_posix()
+
+def source_path(identifier):
+    rel=Path(str(identifier).replace(chr(92),'/'))
+    if rel.name in HBS_INPUTS and rel.parent.as_posix() in {
+            'hbs','3_household_groups/datas','3_household_group/datas'}:
+        return MICRO/rel.name
+    if rel.is_absolute() or '..' in rel.parts:
+        raise ValueError('Expected a project-relative source identifier')
+    return PROJECT/rel
+
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

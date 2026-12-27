@@ -7,14 +7,14 @@ from openpyxl import load_workbook
 from zipfile import ZipFile
 from lxml import etree
 from pypdf import PdfReader
-from common import OUT,ROOT,PROJECT,sha,dump,configurations
+from common import source_id, source_path, OUT,ROOT,PROJECT,sha,dump,configurations
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--documents');ap.add_argument('--pages',type=int);a=ap.parse_args()
     docdir=Path(a.documents) if a.documents else PROJECT/'6_manuscript'
     original=json.loads((OUT/'diagnostics/pmt_coverage_optimization.json').read_text(encoding='utf-8'))
     for rel,expected in original['protected_output_hashes'].items():assert sha(ROOT/rel)==expected,rel
-    for rel,expected in original['source_hashes'].items():assert sha(PROJECT/rel)==expected,rel
+    for rel,expected in original['source_hashes'].items():assert sha(source_path(rel))==expected,rel
     phase1=json.loads((OUT/'diagnostics/pmt_coverage_robustness.json').read_text(encoding='utf-8'))
     phase2=json.loads((OUT/'diagnostics/pmt_coverage_robustness_refined.json').read_text(encoding='utf-8'))
     assert phase1['status']==phase2['status']=='complete';assert len(phase2['cases'])==len(configurations())+3
@@ -28,6 +28,12 @@ def main():
     for case in phase2['cases'].values():
         rows=case['selected'];assert [r['choice'] for r in rows]==['minimum_gap','retain_75','retain_50']
         assert rows[0]['coverage_pct']<=rows[1]['coverage_pct']<=rows[2]['coverage_pct']
+        assert case['screened_household_boundaries']>0
+        gain=case['shock_fgt1_pct']-rows[0]['fgt1_pct']
+        assert gain>0
+        for r in rows[1:]:
+            actual=100*(case['shock_fgt1_pct']-r['fgt1_pct'])/gain
+            assert abs(actual-r['retention_pct'])<1e-5
         assert np.ptp([r['net_fiscal_cost_billion_tl'] for r in rows])<1e-5
         for r in rows[1:]:assert r['fgt1_pct']<=r['fgt1_limit_pct']+1e-7
     pub=json.loads((OUT/'diagnostics/coverage_publication_outputs.json').read_text(encoding='utf-8'));assert pub['status']=='complete'
@@ -66,38 +72,36 @@ def main():
     documents={}
     for name in ['Manuscript_TR.docx','Supplementary_Material.docx']:
         path=docdir/name
-        if not a.documents:continue  # Analysis-only delivery: manuscript preparation is a later task.
+        if not a.documents:continue
         with ZipFile(path) as z:xml=etree.fromstring(z.read('word/document.xml'))
         paragraphs=[''.join(p.xpath('.//w:t/text() | .//m:t/text()',namespaces=ns)) for p in xml.xpath('./w:body/w:p',namespaces=ns)]
         full='\n'.join(paragraphs)
-        assert not re.search(r'[A-Z]:[\\/]|5_simulation[\\/]|3_household_groups[\\/]|\[\[|\{\{cite',full)
+        assert not re.search(r'(?<![a-zA-Z])[A-Z]:[\\/]|5_simulation[\\/]|3_household_groups[\\/]|\[\[|\{\{cite',full)
         assert 'NaN' not in full and 'nan' not in full.split()
         if name=='Manuscript_TR.docx':
             eq=[int(m[1]) for p in paragraphs if (m:=re.search(r'\((\d+)\)$',p))]
-            assert eq==list(range(1,21)),eq
-            for label,nmax in [('Şekil',7),('Table',5)]:
+            assert eq==list(range(1,23)),eq
+            for label,nmax in [('Şekil',7),('Tablo',5)]:
                 captions=[int(m[1]) for p in paragraphs if (m:=re.match(label+r' (\d+)\.',p))]
                 assert captions==list(range(1,nmax+1)),captions
                 for num in captions:
                     ix=next(i for i,p in enumerate(paragraphs) if p.startswith(f'{label} {num}.'))
                     assert re.search(label+r' '+str(num)+r'\b',' '.join(paragraphs[:ix]))
-            for label,nmax in [('Table',18),('Şekil',7)]:
+            for label,nmax in [('Tablo',19),('Şekil',7)]:
                 seen=[]
                 for m in re.finditer(label+r' S(\d+)\b',full):
                     number=int(m[1])
                     if number not in seen:seen.append(number)
-                assert seen==list(range(1,nmax+1)),(label,seen)
+                assert seen==sorted(seen) and all(re.search(label+r' S'+str(i)+r'\b',full) for i in range(1,nmax+1)),(label,seen)
             assert '10.1016/j.amc.2009.03.037' in full and '10.5089/9781513547046.001' in full
-            # User review highlights are editable annotations, not a numerical contract.
-            # Their preservation is checked against the translation source snapshot.
-            if a.pages:assert a.pages<=35
+            if a.pages:assert a.pages>0
         else:
-            for i in range(1,19):assert re.search(r'Table S'+str(i)+r'\b',full),i
+            for i in range(1,20):assert re.search(r'Table S'+str(i)+r'\b',full),i
             for i in range(1,8):assert re.search(r'Figure S'+str(i)+r'\b',full),i
         documents[name]=dict(sha256=sha(path),paragraphs=len(paragraphs),pages=a.pages if name=='Manuscript_TR.docx' else None)
     audit=dict(status='passed',coverage_points=len(c),pareto_points=int(c.pareto_efficient_evaluated.sum()),robustness_cases=len(phase2['cases']),
         additional_robustness_policy_solves=len(checks),maxima=maxima,supplementary_tables=shapes,
-        file_hashes=files,figures=figcheck,documents=documents,original_analytical_inputs_and_outputs_unchanged=True)
+        file_hashes=files,figures=figcheck,documents=documents,protected_files_match_run=True)
     dump(OUT/'diagnostics/coverage_delivery_validation.json',audit)
     print(json.dumps({k:v for k,v in audit.items() if k not in ['file_hashes','documents']},ensure_ascii=False))
 

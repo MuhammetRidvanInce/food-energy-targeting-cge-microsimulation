@@ -20,9 +20,9 @@ def main():
     version=''.join(cm.sha(out/r) for r in INPUTS)+''.join(cm.sha(p) for p in sorted(Path(__file__).parent.glob('*.py')))
     version+=cm.sha(Path(cm.cge.__file__))
     run_id=hashlib.sha256(version.encode()).hexdigest()[:16]
-    workers=out/'diagnostics/coverage_workers'/run_id;workers.mkdir(parents=True,exist_ok=True)
+    workers=out/('.w'+run_id[:10]);workers.mkdir(parents=True,exist_ok=True)
     def run(name):
-        target=workers/name
+        target=workers/str(names.index(name))
         for rel in INPUTS:
             p=target/rel;p.parent.mkdir(parents=True,exist_ok=True)
             if not p.exists():shutil.copy2(out/rel,p)

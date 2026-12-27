@@ -30,11 +30,11 @@ def main():
     historical = json.loads((cm.OUT / "diagnostics/run_manifest.json").read_text(encoding="utf-8"))
     assert historical["status"] == "complete"
     for relative, expected in historical["source_hashes"].items():
-        verify_source(cm.PROJECT / relative, expected)
+        verify_source(cm.source_path(relative), expected)
 
-    source_paths = [cm.PROJECT / relative for relative in historical["source_hashes"]]
+    source_paths = [cm.source_path(relative) for relative in historical["source_hashes"]]
     source_paths += [Path(__file__).resolve(), cm.ROOT / "codes/supplementary_catalog.py"]
-    source_hashes = {str(path.relative_to(cm.PROJECT)): cm.sha(path) for path in source_paths}
+    source_hashes = {cm.source_id(path): cm.sha(path) for path in source_paths}
     protected = [
         cm.OUT / "diagnostics/run_manifest.json",
         cm.OUT / "diagnostics/micro_calibration.json",
@@ -151,7 +151,7 @@ def main():
     for relative, before in protected_hashes.items():
         assert cm.sha(cm.ROOT / relative) == before, f"Original output changed: {relative}"
     for relative, before in source_hashes.items():
-        assert cm.sha(cm.PROJECT / relative) == before, f"Source changed during run: {relative}"
+        assert cm.sha(cm.source_path(relative)) == before, f"Source changed during run: {relative}"
 
     out = cm.OUT / "tables"
     frame.to_csv(out / "PMT_coverage_sensitivity.csv", index=False, encoding="utf-8-sig", float_format="%.12g")

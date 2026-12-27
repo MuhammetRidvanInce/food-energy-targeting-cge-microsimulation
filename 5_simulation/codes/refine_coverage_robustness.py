@@ -28,10 +28,11 @@ def main():
     current=out/'diagnostics/pmt_coverage_robustness_refined.json'
     source_sha=cm.sha(source);code_sha=cm.sha(Path(__file__))
     checkpoint=json.loads(current.read_text(encoding='utf-8')) if current.exists() else {}
-    if checkpoint:assert checkpoint['prior_sha256']==source_sha and checkpoint['code_sha256']==code_sha
+    if checkpoint and (checkpoint['prior_sha256']!=source_sha or checkpoint['code_sha256']!=code_sha):
+        checkpoint={}
     cases=checkpoint.get('cases',{})
     curvepath=out/'tables/PMT_coverage_robustness_refined_curves.csv'
-    rows=pd.read_csv(curvepath if curvepath.exists() else out/'tables/PMT_coverage_robustness_curves.csv').to_dict('records')
+    rows=pd.read_csv(curvepath if checkpoint and curvepath.exists() else out/'tables/PMT_coverage_robustness_curves.csv').to_dict('records')
     base0=pm.build(cm.configurations()['main']);cm.cge.solve_model(base0)
     olddump=ms.dump;ms.dump=lambda *a:None
     micro,h,f=ms.prepare_micro(base0);_,pred,_,_=ms.fit_pmt(micro,h,f);ms.dump=olddump
@@ -52,6 +53,7 @@ def main():
             finally:ms.SEED=oldseed;ms.dump=olddump
         order=np.argsort(scores,kind='stable');checks=[]
         cache={round(r['coverage_pct']/100,12):r for r in rows if r['configuration']==name}
+        states={}
         def evaluate(q,stage='competing_minimum',force=False):
             q=float(q);key=round(q,12)
             if key in cache and not force:return cache[key]
@@ -63,35 +65,66 @@ def main():
                 target_reached_pct=100*(1-e['exclusion']),initial_poor_reached_pct=100*np.dot(micro['pw'][poor],mask[poor])/poorpop,
                 annual_cash_per_recipient_sam_tl=state['net_cash']*1e12/(q*pop),
                 net_fiscal_cost_billion_tl=state['macro']['net_fiscal_cost_trillion_tl']*1000,**vals)
+            states[key]=state
             cache[key]=row;checks.append(dict(coverage_pct=100*q,**d))
             # Replace a repeated point rather than creating duplicate workbook rows.
             found=[i for i,r in enumerate(rows) if r['configuration']==name and round(r['coverage_pct']/100,12)==key]
             if found:rows[found[0]]=row
             else:rows.append(row)
             return row
-        scale=cfg['budget']/.005
-        for q in [star*scale,preliminary*scale]:evaluate(min(.999,max(.001,q)))
-        best=min(cache.values(),key=lambda r:r['fgt1_pct'])
-        if best['fgt1_pct']<original['numerical_minimum']['fgt1_pct']-1e-8 and name!='main':
-            q=best['coverage_pct']/100
-            lo=max(.001,q-.001);hi=min(1,q+.001)
-            result=minimize_scalar(lambda x:evaluate(x,'competing_refinement')['fgt1_pct'],bounds=(lo,hi),method='bounded',options={'xatol':2e-7,'maxiter':22})
-            evaluate(result.x,'competing_refinement');best=min(cache.values(),key=lambda r:r['fgt1_pct'])
+        # Screen every cumulative household boundary, holding prices, incomes
+        # and the transfer pool fixed at an anchor. This is a candidate generator
+        # only. All reported points use fully re-solved equal-cost equilibria.
+        w=micro['pw']
+        boundaries=np.minimum(np.cumsum(w[order])/pop,1.)
+        def screen(q):
+            key=round(float(q),12)
+            if key not in states:evaluate(q,'screen_anchor',force=True)
+            st=states[key]
+            cpi,_=ms.consumption_system(st,micro)
+            income=(1-micro['tax'])*(micro['L']*st['w']+micro['K']*st['r']+micro['R']*st['factor_index'])
+            denom=micro['income_scale']*micro['equiv']*micro['poverty_line']*cpi
+            gaps=(w*np.maximum(1-income/denom,0.))[order]
+            cap=(w*st['net_cash']*micro['size']/denom)[order]
+            gain=np.array([np.minimum(gaps[:j],cap[:j]/n).sum()
+                           for j,n in enumerate(boundaries*pop,1)])
+            return 100*(gaps.sum()-gain)/pop
+        def minimum():return min(cache.values(),key=lambda r:r['fgt1_pct'])
+        for q in (star*cfg['budget']/.005,preliminary*cfg['budget']/.005):
+            evaluate(min(.999,max(.001,q)))
+        q0=minimum()['coverage_pct']/100
+        for _ in range(4):
+            scan=screen(q0)
+            j=int(np.argmin(scan))
+            for i in sorted(set([j,max(0,j-1),min(len(scan)-1,j+1),*np.argsort(scan)[:3]])):
+                evaluate(boundaries[i],'entry_boundary')
+            q1=minimum()['coverage_pct']/100
+            if abs(q1-q0)<1e-11:break
+            q0=q1
+        best=minimum()
         gain=original['shock_fgt1_pct']-best['fgt1_pct']
         selected=[dict(choice='minimum_gap',retention_pct=100.,**best)]
         for retention in [.75,.5]:
             limit=best['fgt1_pct']+(1-retention)*gain
+            anchor=next(r['coverage_pct']/100 for r in original['selected'] if r['retention_pct']==100*retention)
+            scan=screen(anchor)
+            j=np.flatnonzero(scan<=limit)[-1]
+            for i in range(j,min(j+2,len(scan))):evaluate(boundaries[i],'retention_boundary')
+            def residual(q):return evaluate(q,'retention_refinement')['fgt1_pct']-limit
             lo=max(q for q,r in cache.items() if r['fgt1_pct']<=limit+1e-10)
             if lo>=1-1e-10:q=1.
             else:
                 hi=min(q for q in cache if q>lo)
-                residual=lambda q:evaluate(q,'retention_refinement')['fgt1_pct']-limit
-                q=lo if abs(residual(lo))<1e-8 else brentq(residual,lo,hi,xtol=2e-9,rtol=1e-12)
-                probe=evaluate(min(1,q+1e-5),'retention_probe')['fgt1_pct'];assert probe>limit-1e-8
-            r=evaluate(q,'retention_choice');assert r['fgt1_pct']<=limit+1e-7
+                q=lo if abs(residual(lo))<1e-9 else brentq(residual,lo,hi,xtol=1e-11,rtol=1e-12)
+                probe=evaluate(min(1,q+1e-5),'retention_probe')['fgt1_pct']
+                assert probe>limit-1e-8
+            r=evaluate(q,'retention_choice')
+            assert abs(r['fgt1_pct']-limit)<1e-7
+            assert not any(t>q+1e-7 and rec['fgt1_pct']<limit-1e-8 for t,rec in cache.items())
             selected.append(dict(choice=f'retain_{int(100*retention)}',retention_pct=100*retention,epsilon_pp=limit-best['fgt1_pct'],fgt1_limit_pct=limit,**r))
+        assert abs(best['fgt1_pct']-minimum()['fgt1_pct'])<1e-9
         cases[name]=dict(configuration=cfg,seed=seed,shock_fgt1_pct=original['shock_fgt1_pct'],numerical_minimum=best,
-            maximum_reduction_pp=gain,selected=selected,additional_policy_solves=len(checks),checks=checks,
+            maximum_reduction_pp=gain,selected=selected,screened_household_boundaries=len(boundaries),additional_policy_solves=len(checks),checks=checks,
             phase_one_minimum_fgt1_pct=original['numerical_minimum']['fgt1_pct'])
         cm.dump(current,dict(status='running',cases=cases,prior_sha256=source_sha,code_sha256=code_sha,elapsed_seconds=time.time()-start))
         pd.DataFrame(rows).to_csv(curvepath,index=False,float_format='%.12g')

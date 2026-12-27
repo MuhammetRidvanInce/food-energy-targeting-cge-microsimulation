@@ -26,8 +26,8 @@ def main():
     start = time.time()
     historical = json.loads((cm.OUT / "diagnostics/run_manifest.json").read_text(encoding="utf-8"))
     for rel, expected in historical["source_hashes"].items():
-        verify_source(cm.PROJECT / rel, expected)
-    sources = {rel: cm.sha(cm.PROJECT / rel) for rel in historical["source_hashes"]}
+        verify_source(cm.source_path(rel), expected)
+    sources = {rel: cm.sha(cm.source_path(rel)) for rel in historical["source_hashes"]}
     sources[str(Path(__file__).resolve().relative_to(cm.PROJECT))] = cm.sha(Path(__file__))
     protected = [
         cm.OUT / "diagnostics/run_manifest.json", cm.OUT / "diagnostics/micro_calibration.json",
@@ -174,7 +174,7 @@ def main():
     band = frame[frame.fgt1_regret_pp <= .01]
     near_optimal = dict(tolerance_fgt1_pp=.01, evaluated_coverage_min_pct=float(band.coverage_pct.min()),
                         evaluated_coverage_max_pct=float(band.coverage_pct.max()))
-    comparison_frame = pd.DataFrame([dict(label="FGT1 optimum" if q==best_q else f"PMT {100*q:g}%", **cache[q]["row"]) for q in sorted(set([best_q,*comparisons]))])
+    comparison_frame = pd.DataFrame([dict(label="Preliminary FGT1 minimum" if q==best_q else f"PMT {100*q:g}%", **cache[q]["row"]) for q in sorted(set([best_q,*comparisons]))])
     comparison_frame.to_csv(cm.OUT/"tables/PMT_coverage_optimization_comparison.csv",index=False,encoding="utf-8-sig",float_format="%.12g")
     pd.DataFrame(paired).to_csv(cm.OUT/"tables/PMT_coverage_optimization_intervals.csv",index=False,encoding="utf-8-sig",float_format="%.12g")
     pd.DataFrame(group_rows).to_csv(cm.OUT/"tables/PMT_coverage_optimization_quintiles.csv",index=False,encoding="utf-8-sig",float_format="%.12g")
@@ -183,7 +183,7 @@ def main():
     for rel, before in protected_hashes.items():
         assert cm.sha(cm.ROOT/rel)==before, rel
     for rel, before in sources.items():
-        assert cm.sha(cm.PROJECT/rel)==before, rel
+        assert cm.sha(cm.source_path(rel))==before, rel
     audit = dict(status="complete",utc_time=datetime.now(timezone.utc).isoformat(),elapsed_seconds=time.time()-start,
                  objective="Minimise population FGT1 over a threshold in the existing out-of-fold PMT ranking, at the main equal-net-cost fiscal constraint.",
                  config=cfg,original_target_share=target_share,net_budget_billion_tl=1000*budget,
@@ -218,7 +218,7 @@ def main():
 
     lines=["# PMT coverage optimisation","",
            "The objective is to minimise the population poverty gap (FGT1) by varying the PMT eligibility threshold. The fitted out-of-fold PMT ranking, fixed real poverty line, food and energy import-price shock, 3% administrative share and 0.5%-of-GDP net fiscal cost are retained. Each evaluated policy is solved as a new general equilibrium, followed by household microsimulation.","",
-           f"The numerically refined minimum occurs at **{100*best_q:.4f}% population coverage**, with **FGT1 = {best['row']['fgt1_pct']:.6f}%**. Annual cash is **{best['row']['annual_cash_per_recipient_sam_tl']:.2f} TL per recipient**, in the SAM macro calibration scale. The net fiscal cost is {1000*budget:.6f} billion TL.","",
+           f"The preliminary minimum before the competing-minimum check occurs at **{100*best_q:.4f}% population coverage**, with **FGT1 = {best['row']['fgt1_pct']:.6f}%**. Annual cash is **{best['row']['annual_cash_per_recipient_sam_tl']:.2f} TL per recipient**, in the SAM macro calibration scale. The net fiscal cost is {1000*budget:.6f} billion TL.","",
            "| Population coverage (%) | FGT0 (%) | FGT1 (%) | FGT2 (%) | Target reached (%) | Exclusion (%) | Leakage (%) | Annual cash per recipient (SAM TL) |",
            "|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in comparison_frame.to_dict(orient="records"):
